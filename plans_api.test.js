@@ -15,6 +15,7 @@ process.env.NOTION_PLAN_TASKS_DS_ID = "ds-plan-tasks";
 process.env.TELEGRAM_BOT_TOKEN = BOT_TOKEN;
 process.env.ALLOWED_USER_IDS = `${EDITOR},${VIEWER}`;
 process.env.PLAN_EDITOR_IDS = String(EDITOR);
+process.env.PLAN_FIX_UNTIL = "9999-12"; // звичайні тести — без межі; межу перевіряє окремий тест
 
 const plans = require("./plans");
 const { app } = require("./server");
@@ -254,4 +255,19 @@ test("без PLAN_EDITOR_IDS фіксувати не може ніхто", async
   } finally {
     process.env.PLAN_EDITOR_IDS = saved;
   }
+});
+
+test("з місяця після PLAN_FIX_UNTIL план фіксує сайт «Графік конструкторів», а не бот", async () => {
+  await withServer([currentMonthTask(1)], async (port, store) => {
+    const cur = new Date().toISOString().slice(0, 7), [y, m] = cur.split("-").map(Number);
+    process.env.PLAN_FIX_UNTIL = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+    try {
+      const r = await call(port, "POST", "/api/plans/fix", { user: EDITOR, body: { month: cur, constructorId: USER } });
+      assert.equal(r.status, 400);
+      assert.match(r.json.error, /сайті «Графік конструкторів»/);
+      assert.equal(store.plans.size, 0);
+    } finally {
+      process.env.PLAN_FIX_UNTIL = "9999-12";
+    }
+  });
 });

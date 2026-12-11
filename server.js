@@ -187,6 +187,8 @@ app.post(
     const { month } = parseMonth(req.body?.month);
     const constructorId = parseConstructorId(req.body?.constructorId);
     if (!canFixMonth(month, todayKyiv())) throw new PlanError("Зафіксувати можна лише поточний або наступний місяць.");
+    // з січня 2027 план місяця фіксується на сайті «Графік конструкторів»; межа — PLAN_FIX_UNTIL (типово 2026-12)
+    if (month > (process.env.PLAN_FIX_UNTIL || "2026-12")) throw new PlanError("З січня 2027 план місяця фіксує керівник на сайті «Графік конструкторів», а не бот.");
     const constructorName = await constructorNameOf(constructorId);
 
     const result = await plans.fixPlan({ month, constructorId, constructorName, fixedBy: telegramAuthor(req.telegramUser) });
